@@ -1,6 +1,7 @@
 using System.Globalization;
 using Factos.Components;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Identity;
@@ -163,6 +164,14 @@ builder.Services.AddSingleton<IEmailSender<ApplicationUser>, IdentityNoOpEmailSe
 
 var app = builder.Build();
 AppUpdates.CleanUp();
+
+// Behind a TLS-terminating proxy: links in e-mails, API URLs and Secure cookies need the public
+// scheme. Any proxy address is accepted (a container cannot know it) since only the scheme is
+// read; X-Forwarded-For stays ignored, or a client could forge its IP past the rate limits.
+ForwardedHeadersOptions forwarded = new() { ForwardedHeaders = ForwardedHeaders.XForwardedProto };
+forwarded.KnownIPNetworks.Clear();
+forwarded.KnownProxies.Clear();
+app.UseForwardedHeaders(forwarded);
 
 if (!app.Environment.IsDevelopment())
 {

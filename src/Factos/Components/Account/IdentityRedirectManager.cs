@@ -8,11 +8,15 @@ internal sealed class IdentityRedirectManager(NavigationManager navigationManage
     {
         uri ??= "";
 
-        // Prevent open redirects.
+        // Prevent open redirects: only the path of an absolute URL is kept. Its origin is not compared
+        // with ours, which a TLS-terminating proxy makes differ (https in the browser, http here).
         if (!Uri.IsWellFormedUriString(uri, UriKind.Relative)
             || uri.StartsWith("//", StringComparison.Ordinal))
         {
-            uri = navigationManager.ToBaseRelativePath(uri);
+            uri = Uri.TryCreate(uri, UriKind.Absolute, out Uri? absolute)
+                    && (absolute.Scheme == Uri.UriSchemeHttp || absolute.Scheme == Uri.UriSchemeHttps)
+                ? "/" + absolute.PathAndQuery.TrimStart('/')
+                : "";
         }
 
         navigationManager.NavigateTo(uri);
