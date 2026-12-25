@@ -1,0 +1,216 @@
+@* Paramètres › Clients API: the company's /api/v2 clients (Factos-only, Api/V2/ApiClients.cs). *@
+@using Factos.Api.V2
+@inject AppDbFactory Dbs
+@inject CurrentCompany Current
+@inject IJSRuntime JS
+
+@if (error is not null) { <div class="alert alert-danger">@error</div> }
+
+@if (shown is not null)
+{
+    <div class="alert alert-warning">
+        <p class="mb-2">@Loc.T("Copiez le secret maintenant : il ne sera plus jamais affiché.")</p>
+        <div><span class="text-muted">client_id</span> <code>@shown.Value.ClientId</code></div>
+        <div><span class="text-muted">client_secret</span> <code>@shown.Value.Secret</code></div>
+        <button class="btn btn-sm btn-outline-secondary mt-2" @onclick="() => shown = null">@Loc.T("J'ai copié le secret")</button>
+    </div>
+}
+
+@if (creating)
+{
+    <div class="card mb-3"><div class="card-body row g-3">
+        <div class="col-md-6"><label class="d-block mb-0"><span class="form-label d-block">@Loc.T("Nom *")</span>
+            <input class="form-control" maxlength="255" @bind="name" /></label></div>
+        <div class="col-md-6"><label class="d-block mb-0"><span class="form-label d-block">@Loc.T("Expire le")</span>
+            <input class="form-control" type="date" @bind="expires" /></label></div>
+        <fieldset class="col-12">
+            <legend class="form-label fs-6">@Loc.T("Accès en lecture *")</legend>
+            @foreach (var (scope, label) in ScopeLabels.Where(l => ApiClients.ReadScopes.Contains(l.Scope)))
+            {
+                <div class="form-check form-check-inline">
+                    <label class="form-check-label"><input class="form-check-input" type="checkbox" checked="@scopes.Contains(scope)"
+                        @onchange="e => Toggle(scope, (bool)e.Value!)" /> @Loc.T(label)</label>
+                </div>
+            }
+        </fieldset>
+        <fieldset class="col-12">
+            <legend class="form-label fs-6">@Loc.T("Accès en écriture")</legend>
+            <p class="form-text mt-0">@Loc.T("À ne cocher que si l'outil doit modifier vos données. Chaque écriture est journalisée ci-dessous.")</p>
+            @foreach (var (scope, label) in ScopeLabels.Where(l => ApiClients.WriteScopes.Contains(l.Scope)))
+            {
+                <div class="form-check form-check-inline">
+                    <label class="form-check-label"><input class="form-check-input" type="checkbox" checked="@scopes.Contains(scope)"
+                        @onchange="e => Toggle(scope, (bool)e.Value!)" /> @Loc.T(label)</label>
+                </div>
+            }
+        </fieldset>
+        <p class="col-12 form-text m-0">@Loc.T("Le client agit en votre nom, sans jamais dépasser vos droits ni les accès cochés. Jeton : POST /api/v2/oauth/token (client_credentials), valable 15 minutes.")</p>
+        <div class="col-12 d-flex gap-2">
+            <button class="btn btn-primary" @onclick="Create">@Loc.T("Créer")</button>
+            <button class="btn btn-outline-secondary" @onclick="() => creating = false">@Loc.T("Annuler")</button>
+        </div>
+    </div></div>
+}
+else
+{
+    <button class="btn btn-primary mb-3" @onclick="StartCreate">@Loc.T("Nouveau client API")</button>
+}
+
+<div class="card"><div class="table-responsive">
+    <table class="table align-middle mb-0">
+        <thead><tr><th>@Loc.T("Nom")</th><th>client_id</th><th>@Loc.T("Accès")</th><th>@Loc.T("Dernière utilisation")</th><th>@Loc.T("État")</th><th></th></tr></thead>
+        <tbody>
+            @foreach (var c in clients)
+            {
+                <tr>
+                    <td>@c.Name</td>
+                    <td><code>@c.ClientId</code></td>
+                    <td class="small">@string.Join(", ", ApiClients.ScopeList(c.Scopes).Select(s => Loc.T(ScopeLabels.FirstOrDefault(l => l.Scope == s).Label ?? s)))</td>
+                    <td>@(c.LastUsedAt?.ToLocalTime().ToString("g") ?? "—")</td>
+                    <td>
+                        @if (c.RevokedAt is not null) { <span class="status status-red">@Loc.T("Révoqué")</span> }
+                        else if (!ApiClients.Usable(c)) { <span class="status status-gray">@Loc.T("Expiré")</span> }
+                        else { <span class="status status-green">@Loc.T("Actif")</span> }
+                    </td>
+                    <td class="text-end text-nowrap">
+                        @if (c.RevokedAt is null)
+                        {
+                            <button class="btn btn-sm btn-outline-primary" @onclick="() => Rotate(c)">@Loc.T("Nouveau secret")</button>
+                            <button class="btn btn-sm btn-outline-danger" @onclick="() => Revoke(c)">@Loc.T("Révoquer")</button>
+                        }
+                    </td>
+                </tr>
+            }
+            @if (clients.Count == 0) { <tr><td colspan="6" class="text-muted">@Loc.T("Aucun client API.")</td></tr> }
+        </tbody>
+    </table>
+</div></div>
+
+<h2 class="h6 mt-4">@Loc.T("Dernières écritures par l'API")</h2>
+<div class="card"><div class="table-responsive">
+    <table class="table table-sm align-middle mb-0">
+        <thead><tr><th>@Loc.T("Date")</th><th>@Loc.T("Client API")</th><th>@Loc.T("Requête")</th><th>@Loc.T("Résultat")</th></tr></thead>
+        <tbody>
+            @foreach (var a in audit)
+            {
+                <tr>
+                    <td class="text-nowrap">@a.CreatedAt?.ToLocalTime().ToString("g")</td>
+                    <td>@(clients.FirstOrDefault(c => c.Id == a.ApiClientId)?.Name)</td>
+                    <td><code>@a.Method @a.Path</code></td>
+                    <td><span class="status @(a.Status < 300 ? "status-green" : a.Status is 401 or 403 ? "status-red" : "status-yellow")">@a.Status</span></td>
+                </tr>
+            }
+            @if (audit.Count == 0) { <tr><td colspan="4" class="text-muted">@Loc.T("Aucune écriture.")</td></tr> }
+        </tbody>
+    </table>
+</div></div>
+
+@code {
+    private static readonly (string Scope, string Label)[] ScopeLabels =
+    [
+        ("view-customer", "Clients"), ("view-item", "Articles"), ("view-invoice", "Factures"), ("view-estimate", "Devis"), ("view-payment", "Paiements"),
+        ("view-custom-field", "Champs personnalisés"), ("view-supplier", "Fournisseurs"), ("view-bill", "Factures fournisseur"),
+        ("view-supplier-payment", "Paiements fournisseur"), ("view-supplier-credit", "Avoirs fournisseur"),
+        ("view-supplier-refund", "Remboursements fournisseur"), ("view-expense", "Dépenses"),
+        ("view-recurring-invoice", "Factures récurrentes"), ("view-tax-type", "Taxes"),
+        ("create-customer", "Créer des clients"), ("edit-customer", "Modifier des clients"), ("delete-customer", "Supprimer des clients"),
+        ("create-item", "Créer des articles"), ("edit-item", "Modifier des articles"), ("delete-item", "Supprimer des articles"),
+        ("create-expense", "Créer des dépenses"), ("edit-expense", "Modifier des dépenses"), ("delete-expense", "Supprimer des dépenses"),
+        ("create-payment", "Enregistrer des paiements"), ("edit-payment", "Modifier des paiements"), ("delete-payment", "Supprimer des paiements"),
+        ("create-invoice", "Créer des factures"), ("edit-invoice", "Modifier des factures"), ("delete-invoice", "Supprimer des factures"),
+        ("create-estimate", "Créer des devis"), ("edit-estimate", "Modifier des devis"), ("delete-estimate", "Supprimer des devis"),
+        ("send-invoice", "Envoyer des factures"),
+        ("send-estimate", "Envoyer des devis"),
+        ("send-payment", "Envoyer des reçus de paiement"),
+        ("create-recurring-invoice", "Créer des factures récurrentes"),
+        ("edit-recurring-invoice", "Modifier des factures récurrentes"),
+        ("delete-recurring-invoice", "Supprimer des factures récurrentes"),
+        ("create-supplier", "Créer des fournisseurs"),
+        ("edit-supplier", "Modifier des fournisseurs"),
+        ("delete-supplier", "Supprimer des fournisseurs"),
+        ("create-bill", "Créer des factures fournisseur"),
+        ("edit-bill", "Modifier et ouvrir des factures fournisseur"),
+        ("delete-bill", "Annuler des factures fournisseur"),
+        ("create-supplier-payment", "Enregistrer des paiements fournisseur"),
+        ("edit-supplier-payment", "Affecter des paiements fournisseur"),
+        ("delete-supplier-payment", "Annuler des paiements fournisseur"),
+        ("create-supplier-credit", "Créer des avoirs fournisseur"),
+        ("edit-supplier-credit", "Affecter des avoirs fournisseur"),
+        ("delete-supplier-credit", "Annuler des avoirs fournisseur"),
+        ("create-supplier-refund", "Enregistrer des remboursements fournisseur"),
+        ("delete-supplier-refund", "Annuler des remboursements fournisseur"),
+    ];
+
+    private List<ApiClient> clients = [];
+    private List<ApiAuditLog> audit = [];
+    private bool creating;
+    private string name = "";
+    private DateOnly? expires;
+    private HashSet<string> scopes = [];
+    private (string ClientId, string Secret)? shown;
+    private string? error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Current.EnsureLoadedAsync();
+        await Load();
+    }
+
+    private async Task Load()
+    {
+        await using var db = Dbs.Create();
+        clients = await db.ApiClients.AsNoTracking().Where(c => c.CompanyId == Current.Id).OrderBy(c => c.Id).ToListAsync();
+        audit = await db.ApiAuditLogs.AsNoTracking().Where(a => a.CompanyId == Current.Id).OrderByDescending(a => a.Id).Take(50).ToListAsync();
+    }
+
+    private void StartCreate()
+    {
+        (creating, name, expires, scopes, error, shown) = (true, "", null, [], null, null);
+    }
+
+    private void Toggle(string scope, bool on)
+    {
+        if (on) scopes.Add(scope); else scopes.Remove(scope);
+    }
+
+    private async Task Create()
+    {
+        error = null;
+        if (string.IsNullOrWhiteSpace(name)) { error = Loc.T("Le nom est obligatoire."); return; }
+        if (scopes.Count == 0) { error = Loc.T("Cochez au moins un accès."); return; }
+        DateTime? expiresAt = expires?.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+        if (expiresAt <= DateTime.UtcNow) { error = Loc.T("La date d'expiration doit être dans le futur."); return; }
+
+        var (client, secret) = ApiClients.Create(Current.Id, Current.UserId, name, scopes, expiresAt);
+        await using var db = Dbs.Create();
+        db.ApiClients.Add(client);
+        await db.SaveChangesAsync();
+        shown = (client.ClientId, secret);
+        creating = false;
+        await Load();
+    }
+
+    private async Task Rotate(ApiClient c)
+    {
+        if (!await JS.InvokeAsync<bool>("confirm", Loc.F("Remplacer le secret de « {0} » ? L'ancien cesse de fonctionner immédiatement.", c.Name)))
+            return;
+        await using var db = Dbs.Create();
+        if (await db.ApiClients.SingleOrDefaultAsync(x => x.Id == c.Id && x.CompanyId == Current.Id) is not { } client)
+            return;
+        var secret = ApiClients.RotateSecret(client);
+        await db.SaveChangesAsync();
+        shown = (client.ClientId, secret);
+        await Load();
+    }
+
+    private async Task Revoke(ApiClient c)
+    {
+        if (!await JS.InvokeAsync<bool>("confirm", Loc.F("Révoquer « {0} » ? Ses jetons cessent de fonctionner immédiatement.", c.Name)))
+            return;
+        await using var db = Dbs.Create();
+        var now = Timestamp.Now();
+        await db.ApiClients.Where(x => x.Id == c.Id && x.CompanyId == Current.Id)
+            .ExecuteUpdateAsync(s => s.SetProperty(x => x.RevokedAt, now).SetProperty(x => x.UpdatedAt, now));
+        await Load();
+    }
+}

@@ -58,12 +58,7 @@ else
         if (!await JS.InvokeAsync<bool>("confirm", Loc.T("Supprimer cette dépense ?")))
             return;
         await using var db = Dbs.Create();
-        await db.Taxes.Where(t => t.ExpenseId == expense.Id).ExecuteDeleteAsync();
-        if (await db.Expenses.Where(e => e.Id == expense.Id && e.CompanyId == Current.Id).ExecuteDeleteAsync() > 0)
-        {
-            await CustomFields.DeleteAsync(db, "Expense", expense.Id);
-            Files.RemoveAll(expense.Id);
-        }
+        await Deletions.DeleteExpenseAsync(db, Files, Current.Id, expense.Id);
         await Load();
     }
 }

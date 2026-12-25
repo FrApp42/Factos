@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
 
 namespace Factos.Api;
 
@@ -20,6 +21,54 @@ public static class LaravelInput
         return values.Count == 0 && !request.Query.Keys.Any(k => k == key || k.StartsWith(key + "["))
             ? null
             : values;
+    }
+
+    public static bool Has(JsonElement? body, string key)
+        => body is { ValueKind: JsonValueKind.Object } b && b.TryGetProperty(key, out _);
+
+    /// A scalar field as Laravel reads it: TrimStrings, then ConvertEmptyStringsToNull.
+    /// Null for absent fields, arrays and objects.
+    public static string? Text(JsonElement? body, string key)
+    {
+        if (!Has(body, key))
+            return null;
+        var value = body!.Value.GetProperty(key);
+        if (value.ValueKind is JsonValueKind.Null or JsonValueKind.Array or JsonValueKind.Object)
+            return null;
+        var text = PhpString(value).Trim();
+        return text.Length == 0 ? null : text;
+    }
+
+    /// What `required` rejects after TrimStrings and ConvertEmptyStringsToNull.
+    public static bool IsEmpty(JsonElement value) => value.ValueKind switch
+    {
+        JsonValueKind.Null or JsonValueKind.Undefined => true,
+        JsonValueKind.String => string.IsNullOrWhiteSpace(value.GetString()),
+        JsonValueKind.Array or JsonValueKind.Object => !Entries(value).Any(),
+        _ => false,
+    };
+
+    /// Laravel's `boolean` rule: true, false, 1, 0, "1", "0". Null when it fails.
+    public static bool? Boolean(JsonElement value) => value.ValueKind switch
+    {
+        JsonValueKind.True => true,
+        JsonValueKind.False => false,
+        JsonValueKind.Number when value.GetRawText() is "1" or "0" => value.GetRawText() == "1",
+        JsonValueKind.String when value.GetString() is "1" or "0" => value.GetString() == "1",
+        _ => null,
+    };
+
+    /// orderBy($column): the entity property mapped to that snake_case column. Null for a
+    /// column the table does not have, which upstream sends to SQL and answers 500.
+    public static IOrderedQueryable<T>? OrderByColumn<T>(IQueryable<T> query, DbContext db, string? column, bool descending)
+        where T : class
+    {
+        var property = db.Model.FindEntityType(typeof(T))?.GetProperties().FirstOrDefault(p => p.GetColumnName() == column);
+        if (property is null)
+            return null;
+        return descending
+            ? query.OrderByDescending(e => EF.Property<object>(e, property.Name))
+            : query.OrderBy(e => EF.Property<object>(e, property.Name));
     }
 
     /// The string Eloquent writes to a text column for a decoded JSON value.

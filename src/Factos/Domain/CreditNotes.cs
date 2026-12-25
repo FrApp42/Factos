@@ -109,6 +109,15 @@ public class CreditNotes(AppDbFactory dbs)
 {
     public const string Type = "CREDIT_NOTE";
 
+    /// The invoices CreateAsync accepts: issued, with something left unpaid. Newest first.
+    public async Task<List<Invoice>> CreditableAsync(int companyId)
+    {
+        await using ApplicationDbContext db = dbs.Create();
+        return await db.Invoices.AsNoTracking()
+            .Where(i => i.CompanyId == companyId && i.Type != Type && i.Status != Sales.Draft && i.DueAmount > 0)
+            .OrderByDescending(i => i.InvoiceDate).ThenByDescending(i => i.Id).ToListAsync();
+    }
+
     /// What each invoice line can still be credited, in quantity.
     public async Task<Dictionary<int, decimal>> RemainingQuantitiesAsync(int invoiceId)
     {
@@ -166,7 +175,9 @@ public class CreditNotes(AppDbFactory dbs)
 
         var now = Data.Timestamp.Now();
         var (sequence, customerSequence) = await NextSequencesAsync(db, companyId, original.CustomerId);
-        var format = await db.CompanySettings.Where(s => s.CompanyId == companyId && s.Option == "credit_note_number_format").Select(s => s.Value).FirstOrDefaultAsync() ?? "";
+        var format = await db.CompanySettings.Where(s => s.CompanyId == companyId && s.Option == "credit_note_number_format").Select(s => s.Value).FirstOrDefaultAsync();
+        if (string.IsNullOrWhiteSpace(format))
+            throw new SalesException(Loc.T("Aucun format de numéro n'est défini pour les notes de crédit."));
         var prefix = await db.Customers.Where(c => c.Id == original.CustomerId).Select(c => c.Prefix).FirstOrDefaultAsync();
 
         var note = new Invoice

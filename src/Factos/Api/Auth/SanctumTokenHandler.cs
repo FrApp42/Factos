@@ -2,6 +2,7 @@ using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Encodings.Web;
+using System.Text.Json;
 using Factos.Data;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.EntityFrameworkCore;
@@ -21,6 +22,24 @@ public class SanctumTokenHandler(
     /// Claim carrying the id of the token that authenticated the request
     /// (Sanctum's currentAccessToken()).
     public const string TokenIdClaim = "sanctum_token_id";
+
+    /// One claim per entry of the token's `abilities` column.
+    public const string AbilityClaim = "sanctum_ability";
+
+    /// Sanctum's tokenCan(): `*` or the exact ability. A web session carries no token and
+    /// is never restricted. Upstream mints every token with `["*"]`; Factos lets a client
+    /// ask for fewer at login, and checks them before Bouncer (see Bouncer.AllowsAsync).
+    /// An /api/v2 client (V2.ApiClients) is always restricted to its scopes, which never hold `*`.
+    public static bool TokenCan(ClaimsPrincipal principal, string ability)
+        => (principal.FindFirst(TokenIdClaim) is null && principal.FindFirst(V2.ApiClients.CompanyClaim) is null)
+           || principal.FindAll(AbilityClaim).Any(c => c.Value == "*" || c.Value == ability);
+
+    /// A null or malformed column grants nothing, like Sanctum's tokenCan() on a null cast.
+    private static string[] ParseAbilities(string? json)
+    {
+        try { return JsonSerializer.Deserialize<string?[]>(json ?? "[]")?.OfType<string>().ToArray() ?? []; }
+        catch (JsonException) { return []; }
+    }
 
     protected override async Task<AuthenticateResult> HandleAuthenticateAsync()
     {
@@ -47,6 +66,7 @@ public class SanctumTokenHandler(
             new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()),
             new Claim(ClaimTypes.Email, user.Email ?? ""),
             new Claim(TokenIdClaim, token.Id.ToString()),
+            .. ParseAbilities(token.Abilities).Select(a => new Claim(AbilityClaim, a)),
         ], SanctumTokenDefaults.Scheme);
 
         return AuthenticateResult.Success(

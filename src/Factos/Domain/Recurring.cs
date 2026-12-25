@@ -33,8 +33,8 @@ public static class Cadence
     {
         try
         {
-            CronExpression.Parse(frequency ?? "");
-            return true;
+            // "0 0 30 2 *" parses but never runs.
+            return CronExpression.Parse(frequency ?? "").GetNextOccurrence(DateTime.UtcNow) is not null;
         }
         catch (CronFormatException)
         {

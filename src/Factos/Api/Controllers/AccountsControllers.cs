@@ -60,7 +60,10 @@ public class AuthController(ApplicationDbContext db, UserManager<ApplicationUser
 {
     private const string Rejected = "The provided credentials are incorrect.";
 
-    public record LoginInput(string? Username, string? Password, string? DeviceName, string? InvitationToken, string? TwoFactorCode);
+    /// `abilities` and `expires_at` are Factos-only: a client may ask for a token narrower
+    /// than upstream's `["*"]` (Bouncer ability names from GET /abilities) or one that expires.
+    public record LoginInput(string? Username, string? Password, string? DeviceName, string? InvitationToken, string? TwoFactorCode,
+        List<string?>? Abilities, string? ExpiresAt);
 
     [HttpPost("login")]
     [EnableRateLimiting(RateLimits.Login)]
@@ -70,6 +73,23 @@ public class AuthController(ApplicationDbContext db, UserManager<ApplicationUser
             .Required("username", input?.Username)
             .Required("password", input?.Password)
             .Required("device_name", input?.DeviceName);
+        // personal_access_tokens.abilities holds 1000 characters: past 30 names, ask for `*`.
+        if (input?.Abilities?.Count > 30)
+            validator.Add("abilities", "The abilities field must not have more than 30 items.");
+        for (var i = 0; i < (input?.Abilities?.Count ?? 0); i++)
+            if (input!.Abilities![i] is not { } a || (a != "*" && !AbilityCatalog.Names.Contains(a)))
+                validator.Add($"abilities.{i}", $"The selected abilities.{i} is invalid.");
+        DateTime? expiresAt = null;
+        if (!string.IsNullOrEmpty(input?.ExpiresAt))
+        {
+            if (!DateTime.TryParse(input.ExpiresAt, System.Globalization.CultureInfo.InvariantCulture,
+                    System.Globalization.DateTimeStyles.AdjustToUniversal | System.Globalization.DateTimeStyles.AssumeUniversal, out var parsed))
+                validator.Add("expires_at", "The expires at field must be a valid date.");
+            else if (parsed <= DateTime.UtcNow)
+                validator.Add("expires_at", "The expires at field must be a date after now.");
+            else
+                expiresAt = parsed;
+        }
         if (validator.Failed)
             return validator.Result();
 
@@ -102,6 +122,8 @@ public class AuthController(ApplicationDbContext db, UserManager<ApplicationUser
             TokenableId = staff.Id,
             Name = input.DeviceName!,
             TokenHash = PersonalAccessToken.Hash(plaintext),
+            Abilities = input.Abilities is { Count: > 0 } abilities ? JsonSerializer.Serialize(abilities.Distinct()) : "[\"*\"]",
+            ExpiresAt = expiresAt,
             CreatedAt = now,
             UpdatedAt = now,
         };
@@ -147,6 +169,9 @@ public class ProfileController(ApplicationDbContext db, CompanyContext context, 
     [HttpDelete("api/v1/auth/tokens/{id}")]
     public async Task<IActionResult> RevokeToken(string id)
     {
+        // Factos-only: a restricted token may sign itself out, not other devices.
+        if (!context.FullAccess && id != context.TokenId.ToString())
+            return LaravelResponse.Forbidden();
         var deleted = int.TryParse(id, out var tokenId) && await db.PersonalAccessTokens
             .Where(t => t.Id == tokenId && t.TokenableType == "user" && t.TokenableId == context.User.Id)
             .ExecuteDeleteAsync() > 0;
@@ -164,6 +189,8 @@ public class ProfileController(ApplicationDbContext db, CompanyContext context, 
         [FromBody(EmptyBodyBehavior = Microsoft.AspNetCore.Mvc.ModelBinding.EmptyBodyBehavior.Allow)] ProfileInput? input,
         [FromServices] UserManager<ApplicationUser> users)
     {
+        if (!context.FullAccess)
+            return LaravelResponse.Forbidden();
         var user = context.User;
         var email = input?.Email;
         var validator = new LaravelValidator()
@@ -210,6 +237,8 @@ public class ProfileController(ApplicationDbContext db, CompanyContext context, 
     [HttpPut("api/v1/me/settings")]
     public async Task<IActionResult> UpdateMySettings([FromBody] JsonElement body)
     {
+        if (!context.FullAccess)
+            return LaravelResponse.Forbidden();
         if (Settings.ValidateWrite(body) is { } invalid)
             return invalid;
 
@@ -237,6 +266,13 @@ public class ProfileController(ApplicationDbContext db, CompanyContext context, 
                 data.Add(await resources.CompanyAsync(company));
         return Ok(new Dictionary<string, object?> { ["data"] = data });
     }
+}
+
+/// Domains/Accounts AbilitiesController: the fixed catalog the role editor lists.
+public class AbilitiesController : CompanyApiController
+{
+    [HttpGet("api/v1/abilities")]
+    public IActionResult Index() => Ok(new Dictionary<string, object?> { ["abilities"] = AbilityCatalog.All });
 }
 
 /// Domains/Accounts CompanySettingsController.

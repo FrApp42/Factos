@@ -1,0 +1,20 @@
+@* Edits HTML as the recipient sees it, or its source. The content may come from another member
+   (mail body setting): the sandbox, without allow-scripts, keeps it from running in this page. *@
+<div class="html-editor">
+    <div class="d-flex flex-wrap gap-1 mb-1" role="toolbar" aria-label="@Loc.T("Mise en forme")">
+        @foreach ((string command, string icon, string label) in Commands)
+        {
+            <button type="button" class="btn btn-sm btn-outline-secondary" disabled="@source" title="@Loc.T(label)" aria-label="@Loc.T(label)"
+                    @onclick="() => FormatAsync(command)">@((MarkupString)icon)</button>
+        }
+        <button type="button" class="btn btn-sm btn-outline-secondary ms-auto" aria-pressed="@(source ? "true" : "false")" @onclick="ToggleSourceAsync">@Loc.T("Code HTML")</button>
+    </div>
+    @if (source)
+    {
+        <textarea class="form-control font-monospace" rows="8" aria-label="@Label" @ref="field" value="@html"></textarea>
+    }
+    else
+    {
+        <iframe @ref="field" class="form-control p-0" style="height:14rem" sandbox="allow-same-origin" title="@Label" srcdoc="@Document"></iframe>
+    }
+</div>

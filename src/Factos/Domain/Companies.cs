@@ -2,6 +2,9 @@ using System.Security.Cryptography;
 using Factos.Data;
 using Factos.Data.Entities;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Metadata;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace Factos.Domain;
 
@@ -16,7 +19,7 @@ public static class Companies
         {
             Name = name,
             OwnerId = owner.Id,
-            Slug = await UniqueSlugAsync(db, name),
+            Slug = await SlugAsync(db, name),
             UniqueHash = PublicToken(),
             CreatedAt = now,
             UpdatedAt = now,
@@ -31,6 +34,8 @@ public static class Companies
         db.Roles.Add(role);
         await db.SaveChangesAsync();
         db.AssignedRoles.Add(new AssignedRole { RoleId = role.Id, EntityId = owner.Id, EntityType = "user", Scope = company.Id });
+        // ponytail: upstream's other role presets (manager, read-only…) come from role_presets, not modelled yet.
+        await Api.Authorization.BouncerRoles.GrantAllAsync(db, role);
 
         foreach (var (option, value) in DefaultSettings(currencyId))
             db.CompanySettings.Add(new CompanySetting { CompanyId = company.Id, Option = option, Value = value, CreatedAt = now, UpdatedAt = now });
@@ -102,14 +107,34 @@ public static class Companies
     public static string PublicToken()
         => Convert.ToBase64String(RandomNumberGenerator.GetBytes(30)).Replace('+', '-').Replace('/', '_').TrimEnd('=');
 
-    private static async Task<string> UniqueSlugAsync(ApplicationDbContext db, string name)
+    /// CompanyService::delete(): everything the company owns (CompanyDataPurger, its roles,
+    /// memberships and settings), then the company, in one transaction.
+    public static async Task DeleteAsync(ApplicationDbContext db, int companyId)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync();
+        await Purge.DeleteAsync(db, (table, column) =>
+            table.ClrType == typeof(Company) ? $"{column(table.FindPrimaryKey()!.Properties[0])} = {companyId}"
+            : table.GetProperties().FirstOrDefault(p => p.GetColumnName() == "company_id") is { } company ? $"{column(company)} = {companyId}"
+            : null);
+
+        // Bouncer rows carry the company in `scope`, not in a foreign key.
+        var roleIds = await db.Roles.Where(r => r.Scope == companyId).Select(r => r.Id).ToListAsync();
+        await db.Permissions.Where(p => p.Scope == companyId || (p.EntityType == "bouncer_role" && roleIds.Contains(p.EntityId!.Value))).ExecuteDeleteAsync();
+        await db.AssignedRoles.Where(ar => ar.Scope == companyId || roleIds.Contains(ar.RoleId)).ExecuteDeleteAsync();
+        await db.Roles.Where(r => r.Scope == companyId).ExecuteDeleteAsync();
+        await db.Abilities.Where(a => a.Scope == companyId).ExecuteDeleteAsync();
+        await tx.CommitAsync();
+    }
+
+    /// Str::slug(), kept unique among companies (other than `exceptId`).
+    public static async Task<string> SlugAsync(ApplicationDbContext db, string name, int? exceptId = null)
     {
         var baseSlug = new string(name.ToLowerInvariant()
             .Select(c => char.IsAsciiLetterOrDigit(c) ? c : '-').ToArray()).Trim('-');
         if (baseSlug == "")
             baseSlug = "company";
         var slug = baseSlug;
-        for (var i = 1; await db.Companies.AnyAsync(c => c.Slug == slug); i++)
+        for (var i = 1; await db.Companies.AnyAsync(c => c.Slug == slug && c.Id != exceptId); i++)
             slug = $"{baseSlug}-{i}";
         return slug;
     }

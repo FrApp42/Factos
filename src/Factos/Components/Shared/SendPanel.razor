@@ -13,7 +13,7 @@
             <div class="col-md-4"><label class="d-block mb-0"><span class="form-label d-block">@Loc.T("Cc")</span><input class="form-control" @bind="form.Cc" placeholder="@Loc.T("adresses séparées par des virgules")" /></label></div>
             <div class="col-md-4"><label class="d-block mb-0"><span class="form-label d-block">@Loc.T("Cci")</span><input class="form-control" @bind="form.Bcc" /></label></div>
             <div class="col-12"><label class="d-block mb-0"><span class="form-label d-block">@Loc.T("Objet *")</span><input class="form-control" @bind="form.Subject" /></label></div>
-            <div class="col-12"><label class="d-block mb-0"><span class="form-label d-block">@Loc.T("Message *")</span><textarea class="form-control" rows="4" @bind="form.Body"></textarea></label></div>
+            <div class="col-12"><span class="form-label d-block">@Loc.T("Message *")</span><HtmlEditor @ref="editor" Html="@form.Body" Label="@Loc.T("Message *")" /></div>
             <div class="col-12 form-text">
                 Variables disponibles : {CONTACT_DISPLAY_NAME}, {PRIMARY_CONTACT_NAME}, {COMPANY_NAME},
                 @(D.Kind switch
@@ -41,6 +41,7 @@
     private SendForm form = new();
     private string? error;
     private bool sending, sent;
+    private HtmlEditor editor = default!;
 
     protected override void OnInitialized() => form = DocumentMailer.Prepare(D);
 
@@ -51,6 +52,7 @@
         sending = true;
         try
         {
+            form.Body = await editor.GetHtmlAsync();
             await Mailer.SendAsync(D, form, Navigation.BaseUri);
             sent = true;
             await OnSent.InvokeAsync();

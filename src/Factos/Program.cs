@@ -96,12 +96,17 @@ builder.Services.AddAuthentication(options =>
 // API clients authenticate with Sanctum-style bearer tokens; the Blazor UI uses the cookie.
 builder.Services.AddAuthentication()
     .AddScheme<AuthenticationSchemeOptions, SanctumTokenHandler>(SanctumTokenDefaults.Scheme, null);
+// Factos-only /api/v2: OAuth 2 client_credentials access tokens (Api/V2/ApiClients.cs).
+builder.Services.AddAuthentication()
+    .AddScheme<AuthenticationSchemeOptions, Factos.Api.V2.ApiClients.Handler>(Factos.Api.V2.ApiClients.Scheme, null);
 
 builder.Services.AddFactosDatabase(builder.Configuration);
 builder.Services.AddScoped<CompanyContext>();
 builder.Services.AddScoped<CompanyScopeFilter>();
 builder.Services.AddScoped<AccountResources>();
+builder.Services.AddScoped<Factos.Api.Resources.ContactResources>();
 builder.Services.AddScoped<Factos.Api.Authorization.Bouncer>();
+builder.Services.AddScoped<Factos.Api.Authorization.BouncerRoles>();
 builder.Services.AddFactosRateLimits();
 builder.Services.AddScoped<CurrentCompany>();
 // Stateless over AppDbFactory: one instance serves the UI, the API and the worker.
@@ -203,6 +208,16 @@ app.MapGet("/language/{lang}", (string lang, HttpContext ctx) =>
 
 app.UseAntiforgery();
 app.UseRateLimiter();
+// /api/v2 answers carry data and tokens: never cached, never sniffed.
+app.Use((ctx, next) =>
+{
+    if (ctx.Request.Path.StartsWithSegments("/api/v2"))
+    {
+        ctx.Response.Headers.CacheControl = "no-store";
+        ctx.Response.Headers.XContentTypeOptions = "nosniff";
+    }
+    return next(ctx);
+});
 
 app.MapStaticAssets();
 app.MapControllers();

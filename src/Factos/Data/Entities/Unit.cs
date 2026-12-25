@@ -12,6 +12,10 @@ public class Unit
 
     public string Name { get; set; } = "";
 
+    /// UN/ECE Recommendation 20 unit code, upstream's 2026_10_24 migration.
+    [MaxLength(3)]
+    public string UnitCode { get; set; } = "C62";
+
     public int? CompanyId { get; set; }
 
     public DateTime? CreatedAt { get; set; }

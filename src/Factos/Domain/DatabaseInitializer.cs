@@ -49,6 +49,11 @@ public static class DatabaseInitializer
                 });
 
         await db.SaveChangesAsync();
+
+        // RolePresetService::applyDefaults(): every company's owner role holds the whole
+        // catalog (upstream policies such as CustomerPolicy ask Bouncer only). Grants only.
+        foreach (var owner in await db.Roles.Where(r => r.Name == "owner" && r.Scope != null).ToListAsync())
+            await Api.Authorization.BouncerRoles.GrantAllAsync(db, owner);
     }
 
     private static List<JsonElement> Load(string file)

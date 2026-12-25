@@ -1,0 +1,68 @@
+@page "/admin/credit-notes"
+
+<PageTitle>@Loc.T("Avoirs · Factos")</PageTitle>
+
+<div class="page-head">
+    <h1>@Loc.T("Avoirs")</h1>
+    <button type="button" class="btn btn-primary" @onclick="ToggleCreate">@Loc.T("+ Nouvel avoir")</button>
+</div>
+
+@if (creating)
+{
+    <div class="card mb-3">
+        <div class="card-body">
+            @if (creditableRows is null)
+            {
+                <p>@Loc.T("Chargement…")</p>
+            }
+            else if (creditableRows.Count == 0)
+            {
+                <p class="text-muted mb-0">@Loc.T("Aucune facture à créditer : seules les factures émises et non soldées peuvent l'être.")</p>
+            }
+            else
+            {
+                <label class="d-block mb-3"><span class="form-label d-block">@Loc.T("Facture à créditer")</span>
+                    <select class="form-select" @bind="invoiceId">
+                        <option value="0">@Loc.T("Choisir une facture…")</option>
+                        @foreach (Row r in creditableRows)
+                        {
+                            <option value="@r.Invoice.Id">@($"{r.Invoice.InvoiceNumber} — {r.Customer} — {Current.Money(r.Invoice.DueAmount, r.Currency)}")</option>
+                        }
+                    </select>
+                </label>
+                <button type="button" class="btn btn-primary" disabled="@(invoiceId == 0)" @onclick="Continue">@Loc.T("Continuer")</button>
+            }
+        </div>
+    </div>
+}
+
+@if (rows is null)
+{
+    <p>@Loc.T("Chargement…")</p>
+}
+else if (rows.Count == 0)
+{
+    <p class="text-muted">@Loc.T("Aucun avoir.")</p>
+}
+else
+{
+    <div class="card"><div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead><tr><th>@Loc.T("Numéro")</th><th>@Loc.T("Date")</th><th>@Loc.T("Client")</th><th>@Loc.T("Facture d'origine")</th><th>@Loc.T("Motif")</th><th>@Loc.T("Statut")</th><th class="money">@Loc.T("Total")</th></tr></thead>
+            <tbody>
+                @foreach (Row r in rows)
+                {
+                    <tr>
+                        <td><a href="admin/invoices/@r.Invoice.Id/view">@r.Invoice.InvoiceNumber</a></td>
+                        <td>@Current.Date(r.Invoice.InvoiceDate)</td>
+                        <td>@r.Customer</td>
+                        <td><a href="admin/invoices/@r.Invoice.RelatedInvoiceId/view">@r.Invoice.ReferenceNumber</a></td>
+                        <td>@r.Invoice.CreditReason</td>
+                        <td><StatusBadge Status="@r.Invoice.Status" /></td>
+                        <td class="money">@Current.Money(r.Invoice.Total, r.Currency)</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div></div>
+}

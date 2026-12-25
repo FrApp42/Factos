@@ -63,7 +63,8 @@ public class ApiContractTests
         request.QueryString = new QueryString("?page=2&limit=10");
 
         var json = JsonDocument.Parse(JsonSerializer.Serialize(
-            await LaravelResponse.PaginateAsync(db.PersonalAccessTokens.OrderBy(t => t.Id), request))).RootElement;
+            await LaravelResponse.PaginateAsync(db.PersonalAccessTokens.OrderBy(t => t.Id), request,
+                t => Task.FromResult(new Dictionary<string, object?> { ["id"] = t.Id }), 10))).RootElement;
 
         Assert.Equal(10, json.GetProperty("data").GetArrayLength());
         var meta = json.GetProperty("meta");
@@ -74,6 +75,21 @@ public class ApiContractTests
         Assert.Equal(25, meta.GetProperty("total").GetInt32());
         Assert.Equal("http://localhost/api/v1/tokens?page=3", json.GetProperty("links").GetProperty("next").GetString());
         Assert.Equal("http://localhost/api/v1/tokens?page=1", json.GetProperty("links").GetProperty("prev").GetString());
+        Assert.Equal(["&laquo; Previous", "1", "2", "3", "Next &raquo;"], Labels(meta));
+
+        // Past 13 pages, UrlWindow slides three pages either side, with "..." gaps.
+        for (var i = 26; i <= 200; i++)
+            db.PersonalAccessTokens.Add(new PersonalAccessToken { Name = $"token-{i}", TokenHash = PersonalAccessToken.Hash(PersonalAccessToken.NewPlaintext()) });
+        await db.SaveChangesAsync();
+        request.QueryString = new QueryString("?page=10");
+        var slid = JsonDocument.Parse(JsonSerializer.Serialize(
+            await LaravelResponse.PaginateAsync(db.PersonalAccessTokens.OrderBy(t => t.Id), request,
+                t => Task.FromResult(new Dictionary<string, object?> { ["id"] = t.Id }), 10))).RootElement;
+        Assert.Equal(["&laquo; Previous", "1", "2", "...", "7", "8", "9", "10", "11", "12", "13", "...", "19", "20", "Next &raquo;"],
+            Labels(slid.GetProperty("meta")));
+
+        static IEnumerable<string?> Labels(JsonElement meta)
+            => meta.GetProperty("links").EnumerateArray().Select(l => l.GetProperty("label").GetString());
     }
 
     [Fact]

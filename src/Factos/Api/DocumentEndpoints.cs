@@ -36,6 +36,9 @@ public static class DocumentEndpoints
             async (string kinds, string hash, ClaimsPrincipal user, AppDbFactory dbs, Sales sales, Logos logos) =>
             {
                 var kind = Kinds[kinds];
+                // Factos-only: a token restricted at login needs view-{kind}.
+                if (!SanctumTokenHandler.TokenCan(user, "view-" + kind))
+                    return Results.NotFound();
                 await using var db = dbs.Create();
                 var found = kind switch
                 {
@@ -66,6 +69,8 @@ public static class DocumentEndpoints
         // Factos-only expense attachments: members of the expense's company only, always a download.
         app.MapGet("/expenses/files/{id:long}/{name}", async (long id, string name, ClaimsPrincipal user, AppDbFactory dbs, ExpenseFiles files) =>
         {
+            if (!SanctumTokenHandler.TokenCan(user, "view-expense"))
+                return Results.NotFound();
             await using var db = dbs.Create();
             var companyId = await db.Expenses.Where(e => e.Id == id).Select(e => (int?)e.CompanyId).FirstOrDefaultAsync();
             var userId = int.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)!);

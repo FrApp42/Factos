@@ -73,17 +73,11 @@ else
         if (!await JS.InvokeAsync<bool>("confirm", Loc.F("Supprimer le client « {0} » ?", customer.Name)))
             return;
         await using var db = Dbs.Create();
-        var id = customer.Id;
-        if (await db.Invoices.AnyAsync(i => i.CustomerId == id) || await db.Estimates.AnyAsync(e => e.CustomerId == id) || await db.Payments.AnyAsync(p => p.CustomerId == id))
+        if (!await Deletions.DeleteCustomerAsync(db, Current.Id, customer.Id))
         {
             error = Loc.T("Ce client a des factures, devis ou paiements : supprimez-les d'abord.");
             return;
         }
-        await db.Addresses.Where(a => a.CustomerId == id).ExecuteDeleteAsync();
-        var mailOption = DocumentMailer.CustomerOption(id);
-        await db.CompanySettings.Where(s => s.CompanyId == Current.Id && s.Option == mailOption).ExecuteDeleteAsync();
-        if (await db.Customers.Where(c => c.Id == id && c.CompanyId == Current.Id).ExecuteDeleteAsync() > 0)
-            await CustomFields.DeleteAsync(db, "Customer", id);
         error = null;
         await Load();
     }

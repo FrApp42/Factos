@@ -47,38 +47,79 @@ public static class LaravelResponse
     public static IActionResult Forbidden() => Message(StatusCodes.Status403Forbidden, "This action is unauthorized.");
     public const string TooManyAttempts = "Too Many Attempts.";
 
-    /// Laravel's length-aware paginator wrapped by an API Resource collection.
-    public static async Task<object> PaginateAsync<T>(IQueryable<T> query, HttpRequest request, int? perPage = null)
+    /// Laravel 13's LengthAwarePaginator wrapped by an API Resource collection
+    /// (PaginatedResourceResponse): `data`, `links`, then `meta` with the page links
+    /// (UrlWindow, onEachSide 3) and any `additional` meta merged after it. Upstream's links
+    /// carry `page` only; `keepQuery` (/api/v2) keeps the other query parameters too.
+    public static async Task<Dictionary<string, object?>> PaginateAsync<T>(IQueryable<T> query, HttpRequest request,
+        Func<T, Task<Dictionary<string, object?>>> resource, int perPage, Dictionary<string, object?>? additionalMeta = null,
+        bool keepQuery = false)
     {
         var page = Math.Max(1, ParseInt(request.Query["page"]) ?? 1);
-        var size = Math.Clamp(perPage ?? ParseInt(request.Query["limit"]) ?? 10, 1, 500);
+        var size = Math.Clamp(perPage, 1, 500);
 
         var total = await query.CountAsync();
         var items = await query.Skip((page - 1) * size).Take(size).ToListAsync();
-        var lastPage = total == 0 ? 1 : (int)Math.Ceiling(total / (double)size);
-        var path = $"{request.Scheme}://{request.Host}{request.Path}";
+        var data = new List<Dictionary<string, object?>>();
+        foreach (var item in items)
+            data.Add(await resource(item));
 
-        return new
+        var lastPage = Math.Max(1, (int)Math.Ceiling(total / (double)size));
+        var path = $"{request.Scheme}://{request.Host}{request.PathBase}{request.Path}";
+        var kept = keepQuery
+            ? string.Concat(request.Query.Where(q => q.Key != "page")
+                .SelectMany(q => q.Value.Select(v => $"&{Uri.EscapeDataString(q.Key)}={Uri.EscapeDataString(v ?? "")}")))
+            : "";
+        string Url(int p) => $"{path}?page={Math.Max(p, 1)}{kept}";
+        string? prev = page > 1 ? Url(page - 1) : null;
+        string? next = lastPage > page ? Url(page + 1) : null;
+
+        var links = new List<Dictionary<string, object?>>
         {
-            data = items,
-            links = new
-            {
-                first = $"{path}?page=1",
-                last = $"{path}?page={lastPage}",
-                prev = page > 1 ? $"{path}?page={page - 1}" : null,
-                next = page < lastPage ? $"{path}?page={page + 1}" : null,
-            },
-            meta = new
-            {
-                current_page = page,
-                from = items.Count == 0 ? (int?)null : (page - 1) * size + 1,
-                last_page = lastPage,
-                path,
-                per_page = size,
-                to = items.Count == 0 ? (int?)null : (page - 1) * size + items.Count,
-                total,
-            },
+            new() { ["url"] = prev, ["label"] = "&laquo; Previous", ["page"] = page > 1 ? page - 1 : null, ["active"] = false },
         };
+        foreach (var element in PageElements(page, lastPage))
+            links.Add(element is { } p
+                ? new() { ["url"] = Url(p), ["label"] = p.ToString(CultureInfo.InvariantCulture), ["page"] = p, ["active"] = p == page }
+                : new() { ["url"] = null, ["label"] = "...", ["active"] = false });
+        links.Add(new() { ["url"] = next, ["label"] = "Next &raquo;", ["page"] = page < lastPage ? page + 1 : null, ["active"] = false });
+
+        var meta = new Dictionary<string, object?>
+        {
+            ["current_page"] = page,
+            ["from"] = items.Count == 0 ? null : (page - 1) * size + 1,
+            ["last_page"] = lastPage,
+            ["links"] = links,
+            ["path"] = path,
+            ["per_page"] = size,
+            ["to"] = items.Count == 0 ? null : (page - 1) * size + items.Count,
+            ["total"] = total,
+        };
+        foreach (var (key, value) in additionalMeta ?? [])
+            meta[key] = value;
+
+        return new Dictionary<string, object?>
+        {
+            ["data"] = data,
+            ["links"] = new Dictionary<string, object?> { ["first"] = Url(1), ["last"] = Url(lastPage), ["prev"] = prev, ["next"] = next },
+            ["meta"] = meta,
+        };
+    }
+
+    /// UrlWindow::make() flattened by elements(): page numbers, null for a "..." gap.
+    private static IEnumerable<int?> PageElements(int page, int lastPage)
+    {
+        const int onEachSide = 3, window = onEachSide + 4;
+        IEnumerable<int?> Range(int from, int to) => Enumerable.Range(from, to - from + 1).Select(p => (int?)p);
+        int?[] gap = [null];
+
+        if (lastPage < onEachSide * 2 + 8)
+            return Range(1, lastPage);
+        if (page <= window)
+            return Range(1, window + onEachSide).Concat(gap).Concat(Range(lastPage - 1, lastPage));
+        if (page > lastPage - window)
+            return Range(1, 2).Concat(gap).Concat(Range(lastPage - (window + onEachSide - 1), lastPage));
+        return Range(1, 2).Concat(gap).Concat(Range(page - onEachSide, page + onEachSide)).Concat(gap).Concat(Range(lastPage - 1, lastPage));
     }
 
     private static int? ParseInt(string? value) => int.TryParse(value, out var i) ? i : null;

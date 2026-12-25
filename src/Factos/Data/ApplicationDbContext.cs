@@ -13,6 +13,8 @@ namespace Factos.Data;
 public class ApplicationDbContext(DbContextOptions options) : IdentityUserContext<ApplicationUser, int>(options)
 {
     public DbSet<PersonalAccessToken> PersonalAccessTokens => Set<PersonalAccessToken>();
+    public DbSet<ApiClient> ApiClients => Set<ApiClient>();
+    public DbSet<ApiAuditLog> ApiAuditLogs => Set<ApiAuditLog>();
 
     public DbSet<Ability> Abilities => Set<Ability>();
     public DbSet<Address> Addresses => Set<Address>();
@@ -77,6 +79,15 @@ public class ApplicationDbContext(DbContextOptions options) : IdentityUserContex
         builder.Entity<ApplicationUser>().ToTable("users");
 
         ForeignKeys.Configure(builder);
+        // Factos-only: an API client disappears with its company or its user.
+        builder.Entity<ApiClient>().HasOne<Company>().WithMany()
+            .HasForeignKey(e => e.CompanyId).OnDelete(DeleteBehavior.Cascade);
+        builder.Entity<ApiClient>().HasOne<ApplicationUser>().WithMany()
+            .HasForeignKey(e => e.UserId).OnDelete(DeleteBehavior.Cascade);
+        builder.Entity<ApiAuditLog>().HasOne<ApiClient>().WithMany()
+            .HasForeignKey(e => e.ApiClientId).OnDelete(DeleteBehavior.Cascade);
+        builder.Entity<ApiAuditLog>().HasOne<Company>().WithMany()
+            .HasForeignKey(e => e.CompanyId).OnDelete(DeleteBehavior.Cascade);
 
         // Laravel column casing, applied globally so no entity needs HasColumnName.
         // Table names are explicit ([Table] on each entity); only Identity's own

@@ -73,6 +73,8 @@ public abstract class ApiTestBase : IAsyncLifetime
         OwnerRoleA = owner.Id;
         db.AssignedRoles.Add(new AssignedRole { RoleId = owner.Id, EntityId = jane.Id, EntityType = "user", Scope = a.Id });
         await db.SaveChangesAsync();
+        // As the reference-data step does for every owner role.
+        await Factos.Api.Authorization.BouncerRoles.GrantAllAsync(db, owner);
     }
 
     public virtual async Task DisposeAsync()

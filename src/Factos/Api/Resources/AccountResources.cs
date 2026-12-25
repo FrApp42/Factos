@@ -44,7 +44,7 @@ public class AccountResources(ApplicationDbContext db, CompanyContext context, I
             ["updated_at"] = user.UpdatedAt,
             // ponytail: avatars live in the media table, not modelled yet; upstream sends 0 when there is none.
             ["avatar"] = 0,
-            ["is_owner"] = await IsOwnerAsync(user),
+            ["is_owner"] = await context.IsOwnerAsync(user.Id),
             ["is_super_admin"] = user.Role == "super admin",
             ["roles"] = await RolesAsync(user),
             ["formatted_created_at"] = PhpDate.Format(user.CreatedAt ?? Timestamp.Now(), await DateFormatAsync(user)),
@@ -209,14 +209,45 @@ public class AccountResources(ApplicationDbContext db, CompanyContext context, I
         }).ToList();
     }
 
-    /// User::isOwner(): owner of the company the (rewritten) header names.
-    private async Task<bool> IsOwnerAsync(ApplicationUser user)
+
+    // RoleResource
+    public async Task<Dictionary<string, object?>> RoleAsync(Role role, Authorization.BouncerRoles roles)
     {
-        if (context.CompanyId is not { } companyId)
-            return false;
-        var company = await db.Companies.FindAsync(companyId);
-        return company is not null && company.OwnerId == user.Id;
+        // The date format of the company owning the role, not the reader's.
+        var format = await db.CompanySettings
+            .Where(s => s.CompanyId == role.Scope && s.Option == "carbon_date_format")
+            .Select(s => s.Value)
+            .FirstOrDefaultAsync() ?? "";
+        return new Dictionary<string, object?>
+        {
+            ["id"] = role.Id,
+            ["name"] = role.Name,
+            ["title"] = role.Title,
+            ["level"] = role.Level,
+            ["preset"] = PresetKey(role.Name),
+            ["formatted_created_at"] = PhpDate.Format(role.CreatedAt ?? Timestamp.Now(), format),
+            ["abilities"] = (await roles.AbilitiesOfAsync(role)).Select(Ability).ToList(),
+        };
     }
+
+    /// RolePreset::keyFromRoleName(): `owner`, or the key of a `preset:<key>` copy.
+    public static string? PresetKey(string? name)
+        => name == "owner" ? "owner" : name is not null && name.StartsWith("preset:") ? name["preset:".Length..] : null;
+
+    /// Bouncer's Ability model as toArray() gives it: every column, `options` decoded.
+    private static Dictionary<string, object?> Ability(Ability a) => new()
+    {
+        ["id"] = a.Id,
+        ["name"] = a.Name,
+        ["title"] = a.Title,
+        ["entity_id"] = a.EntityId,
+        ["entity_type"] = a.EntityType,
+        ["only_owned"] = a.OnlyOwned,
+        ["options"] = string.IsNullOrEmpty(a.Options) ? Array.Empty<object>() : System.Text.Json.JsonDocument.Parse(a.Options).RootElement.Clone(),
+        ["scope"] = a.Scope,
+        ["created_at"] = a.CreatedAt,
+        ["updated_at"] = a.UpdatedAt,
+    };
 
     /// User::contextDateFormat(): the acting company's `carbon_date_format`, falling back
     /// to the user's first company, then to "Y-m-d" for a user with no company.

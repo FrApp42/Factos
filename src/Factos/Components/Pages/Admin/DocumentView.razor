@@ -91,6 +91,8 @@
 
 @code {
     [Parameter] public int Id { get; set; }
+    /// `?credit=true` (page Avoirs): opens the credit note form straight away.
+    [SupplyParameterFromQuery] private bool Credit { get; set; }
 
     private bool IsInvoice => Navigation.ToBaseRelativePath(Navigation.Uri).StartsWith("admin/invoices");
     private string Kind => IsInvoice ? DocumentData.Invoice : DocumentData.Estimate;
@@ -110,6 +112,7 @@
         sending = crediting = false;
         error = null;
         await Load();
+        crediting = Credit && IsInvoice && d is { IsCreditNote: false, DueAmount: > 0 } && d.Status != Sales.Draft;
     }
 
     private async Task Load()

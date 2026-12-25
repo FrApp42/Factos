@@ -37,4 +37,11 @@ public class TaxType
 
     [MaxLength(20)]
     public string TransactionType { get; set; } = "sales";
+
+    /// EN 16931 VAT category (UNCL5305), upstream's 2026_10_24 migration.
+    [MaxLength(4)]
+    public string TaxCategoryCode { get; set; } = "S";
+
+    [MaxLength(255)]
+    public string? TaxExemptionReason { get; set; }
 }

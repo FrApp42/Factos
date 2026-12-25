@@ -22,11 +22,27 @@ public class CompanyContext(ApplicationDbContext db)
     /// The token that authenticated the request (Sanctum's currentAccessToken()).
     public int? TokenId { get; private set; }
 
+    private ClaimsPrincipal _principal = new();
+
+    /// Whether the request's token was granted `ability` (or `*`).
+    public bool TokenCan(string ability) => Auth.SanctumTokenHandler.TokenCan(_principal, ability);
+
+    /// Account changes (profile, password, other devices) need an unrestricted token.
+    public bool FullAccess => TokenCan("*");
+
     public async Task ResolveAsync(HttpRequest request, ClaimsPrincipal principal)
     {
+        _principal = principal;
         var userId = int.Parse(principal.FindFirstValue(ClaimTypes.NameIdentifier)!);
         User = await db.Users.SingleAsync(u => u.Id == userId);
         TokenId = int.TryParse(principal.FindFirstValue(Auth.SanctumTokenHandler.TokenIdClaim), out var t) ? t : null;
+
+        // An /api/v2 client is bound to one company: no header, no fallback.
+        if (int.TryParse(principal.FindFirstValue(V2.ApiClients.CompanyClaim), out var bound))
+        {
+            CompanyId = BouncerScope = bound;
+            return;
+        }
 
         var companies = await UserCompanyIdsAsync(userId);
         int? fallback = companies.Count > 0 ? companies[0] : null;
@@ -41,6 +57,10 @@ public class CompanyContext(ApplicationDbContext db)
 
         BouncerScope = CompanyId ?? fallback;
     }
+
+    /// User::isOwner(): owner of the company the (rewritten) header names.
+    public async Task<bool> IsOwnerAsync(int userId)
+        => CompanyId is { } id && await db.Companies.AnyAsync(c => c.Id == id && c.OwnerId == userId);
 
     /// `$user->companies()`: user_company rows, in insertion order.
     public Task<List<int>> UserCompanyIdsAsync(int userId) => db.UserCompanies

@@ -1,0 +1,878 @@
+[
+    {
+        "name": "view supplier",
+        "ability": "view-supplier",
+        "presets": [
+            "manager",
+            "read-only"
+        ],
+        "model": "App\\Domains\\Purchases\\Models\\Supplier",
+        "depends_on": [],
+        "owner_only": false
+    },
+    {
+        "name": "create supplier",
+        "ability": "create-supplier",
+        "presets": [
+            "manager"
+        ],
+        "model": "App\\Domains\\Purchases\\Models\\Supplier",
+        "depends_on": [
+            "view-supplier"
+        ],
+        "owner_only": false
+    },
+    {
+        "name": "edit supplier",
+        "ability": "edit-supplier",
+        "presets": [
+            "manager"
+        ],
+        "model": "App\\Domains\\Purchases\\Models\\Supplier",
+        "depends_on": [
+            "view-supplier"
+        ],
+        "owner_only": false
+    },
+    {
+        "name": "delete supplier",
+        "ability": "delete-supplier",
+        "presets": [
+            "manager"
+        ],
+        "model": "App\\Domains\\Purchases\\Models\\Supplier",
+        "depends_on": [
+            "view-supplier"
+        ],
+        "owner_only": false
+    },
+    {
+        "name": "view bill",
+        "ability": "view-bill",
+        "presets": [
+            "manager",
+            "read-only"
+        ],
+        "model": "App\\Domains\\Purchases\\Models\\Bill",
+        "depends_on": [],
+        "owner_only": false
+    },
+    {
+        "name": "create bill",
+        "ability": "create-bill",
+        "presets": [
+            "manager"
+        ],
+        "model": "App\\Domains\\Purchases\\Models\\Bill",
+        "depends_on": [
+            "view-bill",
+            "view-supplier"
+        ],
+        "owner_only": false
+    },
+    {
+        "name": "edit bill",
+        "ability": "edit-bill",
+        "presets": [
+            "manager"
+        ],
+        "model": "App\\Domains\\Purchases\\Models\\Bill",
+        "depends_on": [
+            "view-bill",
+            "view-supplier"
+        ],
+        "owner_only": false
+    },
+    {
+        "name": "delete bill",
+        "ability": "delete-bill",
+        "presets": [
+            "manager"
+        ],
+        "model": "App\\Domains\\Purchases\\Models\\Bill",
+        "depends_on": [
+            "view-bill"
+        ],
+        "owner_only": false
+    },
+    {
+        "name": "view supplier payment",
+        "ability": "view-supplier-payment",
+        "presets": [
+            "manager",
+            "read-only"
+        ],
+        "model": "App\\Domains\\Purchases\\Models\\SupplierPayment",
+        "depends_on": [],
+        "owner_only": false
+    },
+    {
+        "name": "create supplier payment",
+        "ability": "create-supplier-payment",
+        "presets": [
+            "manager"
+        ],
+        "model": "App\\Domains\\Purchases\\Models\\SupplierPayment",
+        "depends_on": [
+            "view-supplier-payment",
+            "view-supplier",
+            "view-bill"
+        ],
+        "owner_only": false
+    },
+    {
+        "name": "edit supplier payment",
+        "ability": "edit-supplier-payment",
+        "presets": [
+            "manager"
+        ],
+        "model": "App\\Domains\\Purchases\\Models\\SupplierPayment",
+        "depends_on": [
+            "view-supplier-payment",
+            "view-supplier",
+            "view-bill"
+        ],
+        "owner_only": false
+    },
+    {
+        "name": "delete supplier payment",
+        "ability": "delete-supplier-payment",
+        "presets": [
+            "manager"
+        ],
+        "model": "App\\Domains\\Purchases\\Models\\SupplierPayment",
+        "depends_on": [
+            "view-supplier-payment"
+        ],
+        "owner_only": false
+    },
+    {
+        "name": "view supplier credit",
+        "ability": "view-supplier-credit",
+        "presets": [
+            "manager",
+            "read-only"
+        ],
+        "model": "App\\Domains\\Purchases\\Models\\SupplierCredit",
+        "depends_on": [],
+        "owner_only": false
+    },
+    {
+        "name": "create supplier credit",
+        "ability": "create-supplier-credit",
+        "presets": [
+            "manager"
+        ],
+        "model": "App\\Domains\\Purchases\\Models\\SupplierCredit",
+        "depends_on": [
+            "view-supplier-credit",
+            "view-supplier",
+            "view-bill"
+        ],
+        "owner_only": false
+    },
+    {
+        "name": "edit supplier credit",
+        "ability": "edit-supplier-credit",
+        "presets": [
+            "manager"
+        ],
+        "model": "App\\Domains\\Purchases\\Models\\SupplierCredit",
+        "depends_on": [
+            "view-supplier-credit",
+            "view-supplier",
+            "view-bill"
+        ],
+        "owner_only": false
+    },
+    {
+        "name": "delete supplier credit",
+        "ability": "delete-supplier-credit",
+        "presets": [
+            "manager"
+        ],
+        "model": "App\\Domains\\Purchases\\Models\\SupplierCredit",
+        "depends_on": [
+            "view-supplier-credit"
+        ],
+        "owner_only": false
+    },
+    {
+        "name": "view supplier refund",
+        "ability": "view-supplier-refund",
+        "presets": [
+            "manager",
+            "read-only"
+        ],
+        "model": "App\\Domains\\Purchases\\Models\\SupplierRefund",
+        "depends_on": [],
+        "owner_only": false
+    },
+    {
+        "name": "create supplier refund",
+        "ability": "create-supplier-refund",
+        "presets": [
+            "manager"
+        ],
+        "model": "App\\Domains\\Purchases\\Models\\SupplierRefund",
+        "depends_on": [
+            "view-supplier-refund",
+            "view-supplier",
+            "view-supplier-payment",
+            "view-supplier-credit"
+        ],
+        "owner_only": false
+    },
+    {
+        "name": "edit supplier refund",
+        "ability": "edit-supplier-refund",
+        "presets": [
+            "manager"
+        ],
+        "model": "App\\Domains\\Purchases\\Models\\SupplierRefund",
+        "depends_on": [
+            "view-supplier-refund",
+            "view-supplier"
+        ],
+        "owner_only": false
+    },
+    {
+        "name": "delete supplier refund",
+        "ability": "delete-supplier-refund",
+        "presets": [
+            "manager"
+        ],
+        "model": "App\\Domains\\Purchases\\Models\\SupplierRefund",
+        "depends_on": [
+            "view-supplier-refund"
+        ],
+        "owner_only": false
+    },
+    {
+        "name": "view recurring cost",
+        "ability": "view-recurring-cost",
+        "presets": [
+            "manager",
+            "read-only"
+        ],
+        "model": "App\\Domains\\Purchases\\Models\\RecurringCost",
+        "depends_on": [],
+        "owner_only": false
+    },
+    {
+        "name": "create recurring cost",
+        "ability": "create-recurring-cost",
+        "presets": [
+            "manager"
+        ],
+        "model": "App\\Domains\\Purchases\\Models\\RecurringCost",
+        "depends_on": [
+            "view-recurring-cost",
+            "view-supplier"
+        ],
+        "owner_only": false
+    },
+    {
+        "name": "edit recurring cost",
+        "ability": "edit-recurring-cost",
+        "presets": [
+            "manager"
+        ],
+        "model": "App\\Domains\\Purchases\\Models\\RecurringCost",
+        "depends_on": [
+            "view-recurring-cost",
+            "view-supplier"
+        ],
+        "owner_only": false
+    },
+    {
+        "name": "delete recurring cost",
+        "ability": "delete-recurring-cost",
+        "presets": [
+            "manager"
+        ],
+        "model": "App\\Domains\\Purchases\\Models\\RecurringCost",
+        "depends_on": [
+            "view-recurring-cost"
+        ],
+        "owner_only": false
+    },
+    {
+        "name": "view customer",
+        "ability": "view-customer",
+        "presets": [
+            "manager",
+            "read-only"
+        ],
+        "model": "App\\Domains\\Contacts\\Models\\Customer",
+        "depends_on": [],
+        "owner_only": false
+    },
+    {
+        "name": "create customer",
+        "ability": "create-customer",
+        "presets": [
+            "manager"
+        ],
+        "model": "App\\Domains\\Contacts\\Models\\Customer",
+        "depends_on": [
+            "view-customer",
+            "view-custom-field"
+        ],
+        "owner_only": false
+    },
+    {
+        "name": "edit customer",
+        "ability": "edit-customer",
+        "presets": [
+            "manager"
+        ],
+        "model": "App\\Domains\\Contacts\\Models\\Customer",
+        "depends_on": [
+            "view-customer",
+            "view-custom-field"
+        ],
+        "owner_only": false
+    },
+    {
+        "name": "delete customer",
+        "ability": "delete-customer",
+        "presets": [
+            "manager"
+        ],
+        "model": "App\\Domains\\Contacts\\Models\\Customer",
+        "depends_on": [
+            "view-customer"
+        ],
+        "owner_only": false
+    },
+    {
+        "name": "view item",
+        "ability": "view-item",
+        "presets": [
+            "manager",
+            "read-only"
+        ],
+        "model": "App\\Domains\\Catalog\\Models\\Item",
+        "depends_on": [],
+        "owner_only": false
+    },
+    {
+        "name": "create item",
+        "ability": "create-item",
+        "presets": [
+            "manager"
+        ],
+        "model": "App\\Domains\\Catalog\\Models\\Item",
+        "depends_on": [
+            "view-item",
+            "view-tax-type"
+        ],
+        "owner_only": false
+    },
+    {
+        "name": "edit item",
+        "ability": "edit-item",
+        "presets": [
+            "manager"
+        ],
+        "model": "App\\Domains\\Catalog\\Models\\Item",
+        "depends_on": [
+            "view-item"
+        ],
+        "owner_only": false
+    },
+    {
+        "name": "delete item",
+        "ability": "delete-item",
+        "presets": [
+            "manager"
+        ],
+        "model": "App\\Domains\\Catalog\\Models\\Item",
+        "depends_on": [
+            "view-item"
+        ],
+        "owner_only": false
+    },
+    {
+        "name": "view tax type",
+        "ability": "view-tax-type",
+        "presets": [
+            "manager",
+            "read-only"
+        ],
+        "model": "App\\Domains\\Taxation\\Models\\TaxType",
+        "depends_on": [],
+        "owner_only": false
+    },
+    {
+        "name": "create tax type",
+        "ability": "create-tax-type",
+        "presets": [
+            "manager"
+        ],
+        "model": "App\\Domains\\Taxation\\Models\\TaxType",
+        "depends_on": [
+            "view-tax-type"
+        ],
+        "owner_only": false
+    },
+    {
+        "name": "edit tax type",
+        "ability": "edit-tax-type",
+        "presets": [
+            "manager"
+        ],
+        "model": "App\\Domains\\Taxation\\Models\\TaxType",
+        "depends_on": [
+            "view-tax-type"
+        ],
+        "owner_only": false
+    },
+    {
+        "name": "delete tax type",
+        "ability": "delete-tax-type",
+        "presets": [
+            "manager"
+        ],
+        "model": "App\\Domains\\Taxation\\Models\\TaxType",
+        "depends_on": [
+            "view-tax-type"
+        ],
+        "owner_only": false
+    },
+    {
+        "name": "view estimate",
+        "ability": "view-estimate",
+        "presets": [
+            "manager",
+            "read-only"
+        ],
+        "model": "App\\Domains\\Sales\\Models\\Estimate",
+        "depends_on": [],
+        "owner_only": false
+    },
+    {
+        "name": "create estimate",
+        "ability": "create-estimate",
+        "presets": [
+            "manager"
+        ],
+        "model": "App\\Domains\\Sales\\Models\\Estimate",
+        "depends_on": [
+            "view-estimate",
+            "view-item",
+            "view-tax-type",
+            "view-customer",
+            "view-custom-field",
+            "view-all-notes"
+        ],
+        "owner_only": false
+    },
+    {
+        "name": "edit estimate",
+        "ability": "edit-estimate",
+        "presets": [
+            "manager"
+        ],
+        "model": "App\\Domains\\Sales\\Models\\Estimate",
+        "depends_on": [
+            "view-item",
+            "view-estimate",
+            "view-tax-type",
+            "view-customer",
+            "view-custom-field",
+            "view-all-notes"
+        ],
+        "owner_only": false
+    },
+    {
+        "name": "delete estimate",
+        "ability": "delete-estimate",
+        "presets": [
+            "manager"
+        ],
+        "model": "App\\Domains\\Sales\\Models\\Estimate",
+        "depends_on": [
+            "view-estimate"
+        ],
+        "owner_only": false
+    },
+    {
+        "name": "send estimate",
+        "ability": "send-estimate",
+        "presets": [
+            "manager"
+        ],
+        "model": "App\\Domains\\Sales\\Models\\Estimate",
+        "depends_on": [],
+        "owner_only": false
+    },
+    {
+        "name": "view invoice",
+        "ability": "view-invoice",
+        "presets": [
+            "manager",
+            "read-only"
+        ],
+        "model": "App\\Domains\\Sales\\Models\\Invoice",
+        "depends_on": [],
+        "owner_only": false
+    },
+    {
+        "name": "create invoice",
+        "ability": "create-invoice",
+        "presets": [
+            "manager"
+        ],
+        "model": "App\\Domains\\Sales\\Models\\Invoice",
+        "owner_only": false,
+        "depends_on": [
+            "view-item",
+            "view-invoice",
+            "view-tax-type",
+            "view-customer",
+            "view-custom-field",
+            "view-all-notes"
+        ]
+    },
+    {
+        "name": "edit invoice",
+        "ability": "edit-invoice",
+        "presets": [
+            "manager"
+        ],
+        "model": "App\\Domains\\Sales\\Models\\Invoice",
+        "depends_on": [
+            "view-item",
+            "view-invoice",
+            "view-tax-type",
+            "view-customer",
+            "view-custom-field",
+            "view-all-notes"
+        ],
+        "owner_only": false
+    },
+    {
+        "name": "delete invoice",
+        "ability": "delete-invoice",
+        "presets": [
+            "manager"
+        ],
+        "model": "App\\Domains\\Sales\\Models\\Invoice",
+        "depends_on": [
+            "view-invoice"
+        ],
+        "owner_only": false
+    },
+    {
+        "name": "send invoice",
+        "ability": "send-invoice",
+        "presets": [
+            "manager"
+        ],
+        "model": "App\\Domains\\Sales\\Models\\Invoice",
+        "depends_on": [],
+        "owner_only": false
+    },
+    {
+        "name": "view recurring invoice",
+        "ability": "view-recurring-invoice",
+        "presets": [
+            "manager",
+            "read-only"
+        ],
+        "model": "App\\Domains\\Sales\\Models\\RecurringInvoice",
+        "depends_on": [],
+        "owner_only": false
+    },
+    {
+        "name": "create recurring invoice",
+        "ability": "create-recurring-invoice",
+        "presets": [
+            "manager"
+        ],
+        "model": "App\\Domains\\Sales\\Models\\RecurringInvoice",
+        "depends_on": [
+            "view-item",
+            "view-recurring-invoice",
+            "view-tax-type",
+            "view-customer",
+            "view-all-notes",
+            "send-invoice"
+        ],
+        "owner_only": false
+    },
+    {
+        "name": "edit recurring invoice",
+        "ability": "edit-recurring-invoice",
+        "presets": [
+            "manager"
+        ],
+        "model": "App\\Domains\\Sales\\Models\\RecurringInvoice",
+        "depends_on": [
+            "view-item",
+            "view-recurring-invoice",
+            "view-tax-type",
+            "view-customer",
+            "view-all-notes",
+            "send-invoice"
+        ],
+        "owner_only": false
+    },
+    {
+        "name": "delete recurring invoice",
+        "ability": "delete-recurring-invoice",
+        "presets": [
+            "manager"
+        ],
+        "model": "App\\Domains\\Sales\\Models\\RecurringInvoice",
+        "depends_on": [
+            "view-recurring-invoice"
+        ],
+        "owner_only": false
+    },
+    {
+        "name": "view payment",
+        "ability": "view-payment",
+        "presets": [
+            "manager",
+            "read-only"
+        ],
+        "model": "App\\Domains\\Receivables\\Models\\Payment",
+        "depends_on": [],
+        "owner_only": false
+    },
+    {
+        "name": "create payment",
+        "ability": "create-payment",
+        "presets": [
+            "manager"
+        ],
+        "model": "App\\Domains\\Receivables\\Models\\Payment",
+        "depends_on": [
+            "view-customer",
+            "view-payment",
+            "view-invoice",
+            "view-custom-field",
+            "view-all-notes"
+        ],
+        "owner_only": false
+    },
+    {
+        "name": "edit payment",
+        "ability": "edit-payment",
+        "presets": [
+            "manager"
+        ],
+        "model": "App\\Domains\\Receivables\\Models\\Payment",
+        "depends_on": [
+            "view-customer",
+            "view-payment",
+            "view-invoice",
+            "view-custom-field",
+            "view-all-notes"
+        ],
+        "owner_only": false
+    },
+    {
+        "name": "delete payment",
+        "ability": "delete-payment",
+        "presets": [
+            "manager"
+        ],
+        "model": "App\\Domains\\Receivables\\Models\\Payment",
+        "depends_on": [
+            "view-payment"
+        ],
+        "owner_only": false
+    },
+    {
+        "name": "send payment",
+        "ability": "send-payment",
+        "presets": [
+            "manager"
+        ],
+        "model": "App\\Domains\\Receivables\\Models\\Payment",
+        "depends_on": [],
+        "owner_only": false
+    },
+    {
+        "name": "view expense",
+        "ability": "view-expense",
+        "presets": [
+            "manager",
+            "read-only"
+        ],
+        "model": "App\\Domains\\Purchases\\Models\\Expense",
+        "depends_on": [],
+        "owner_only": false
+    },
+    {
+        "name": "create expense",
+        "ability": "create-expense",
+        "presets": [
+            "manager"
+        ],
+        "model": "App\\Domains\\Purchases\\Models\\Expense",
+        "depends_on": [
+            "view-customer",
+            "view-expense",
+            "view-custom-field"
+        ],
+        "owner_only": false
+    },
+    {
+        "name": "edit expense",
+        "ability": "edit-expense",
+        "presets": [
+            "manager"
+        ],
+        "model": "App\\Domains\\Purchases\\Models\\Expense",
+        "depends_on": [
+            "view-customer",
+            "view-expense",
+            "view-custom-field"
+        ],
+        "owner_only": false
+    },
+    {
+        "name": "delete expense",
+        "ability": "delete-expense",
+        "presets": [
+            "manager"
+        ],
+        "model": "App\\Domains\\Purchases\\Models\\Expense",
+        "depends_on": [
+            "view-expense"
+        ],
+        "owner_only": false
+    },
+    {
+        "name": "view custom field",
+        "ability": "view-custom-field",
+        "presets": [
+            "manager",
+            "read-only"
+        ],
+        "model": "App\\Domains\\Metadata\\Models\\CustomField",
+        "depends_on": [],
+        "owner_only": false
+    },
+    {
+        "name": "create custom field",
+        "ability": "create-custom-field",
+        "model": "App\\Domains\\Metadata\\Models\\CustomField",
+        "depends_on": [
+            "view-custom-field"
+        ],
+        "owner_only": false,
+        "presets": []
+    },
+    {
+        "name": "edit custom field",
+        "ability": "edit-custom-field",
+        "model": "App\\Domains\\Metadata\\Models\\CustomField",
+        "depends_on": [
+            "view-custom-field"
+        ],
+        "owner_only": false,
+        "presets": []
+    },
+    {
+        "name": "delete custom field",
+        "ability": "delete-custom-field",
+        "model": "App\\Domains\\Metadata\\Models\\CustomField",
+        "depends_on": [
+            "view-custom-field"
+        ],
+        "owner_only": false,
+        "presets": []
+    },
+    {
+        "name": "view financial reports",
+        "ability": "view-financial-reports",
+        "presets": [
+            "manager",
+            "read-only"
+        ],
+        "model": null,
+        "depends_on": [],
+        "owner_only": false
+    },
+    {
+        "name": "view exchange rate provider",
+        "ability": "view-exchange-rate-provider",
+        "presets": [
+            "manager",
+            "read-only"
+        ],
+        "model": "App\\Domains\\Money\\Models\\ExchangeRateProvider",
+        "owner_only": false,
+        "depends_on": []
+    },
+    {
+        "name": "create exchange rate provider",
+        "ability": "create-exchange-rate-provider",
+        "model": "App\\Domains\\Money\\Models\\ExchangeRateProvider",
+        "owner_only": false,
+        "depends_on": [
+            "view-exchange-rate-provider"
+        ],
+        "presets": []
+    },
+    {
+        "name": "edit exchange rate provider",
+        "ability": "edit-exchange-rate-provider",
+        "model": "App\\Domains\\Money\\Models\\ExchangeRateProvider",
+        "owner_only": false,
+        "depends_on": [
+            "view-exchange-rate-provider"
+        ],
+        "presets": []
+    },
+    {
+        "name": "delete exchange rate provider",
+        "ability": "delete-exchange-rate-provider",
+        "model": "App\\Domains\\Money\\Models\\ExchangeRateProvider",
+        "owner_only": false,
+        "depends_on": [
+            "view-exchange-rate-provider"
+        ],
+        "presets": []
+    },
+    {
+        "name": "view company dashboard",
+        "ability": "dashboard",
+        "presets": [
+            "manager",
+            "read-only"
+        ],
+        "model": null,
+        "depends_on": [],
+        "owner_only": false
+    },
+    {
+        "name": "view all notes",
+        "ability": "view-all-notes",
+        "presets": [
+            "manager",
+            "read-only"
+        ],
+        "model": "App\\Domains\\Metadata\\Models\\Note",
+        "depends_on": [],
+        "owner_only": false
+    },
+    {
+        "name": "manage notes",
+        "ability": "manage-all-notes",
+        "presets": [
+            "manager"
+        ],
+        "model": "App\\Domains\\Metadata\\Models\\Note",
+        "depends_on": [
+            "view-all-notes"
+        ],
+        "owner_only": false
+    }
+]

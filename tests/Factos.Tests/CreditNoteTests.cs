@@ -82,6 +82,21 @@ public class CreditNoteTests : ApiTestBase
     }
 
     [Fact]
+    public async Task Creditable_invoices_are_issued_and_still_unpaid()
+    {
+        await SetUpAsync();
+        int open = await IssuedInvoiceAsync(10000, 1);
+        int credited = await IssuedInvoiceAsync(5000, 1);
+        await Credits.CreateAsync(_company, Jane, credited, null, null);
+        int draft = await IssuedInvoiceAsync(7000, 1);
+        await WithDb(db => db.Invoices.Where(i => i.Id == draft).ExecuteUpdateAsync(s => s.SetProperty(i => i.Status, Sales.Draft)));
+
+        // Neither the draft, nor the settled invoice, nor the credit note itself.
+        Assert.Equal([open], (await Credits.CreditableAsync(_company)).Select(i => i.Id));
+        Assert.Empty(await Credits.CreditableAsync(CompanyA));
+    }
+
+    [Fact]
     public async Task Partial_credits_telescope_to_the_original_to_the_cent()
     {
         await SetUpAsync();

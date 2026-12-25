@@ -21,7 +21,7 @@ public class ExpenseFiles(IWebHostEnvironment env, IConfiguration config)
             throw new SalesException(Loc.F("« {0} » dépasse 10 Mo.", name));
         // Path.GetFileName drops any directory part sent by the client.
         var clean = string.Concat(Path.GetFileName(name).Where(c => !Path.GetInvalidFileNameChars().Contains(c)));
-        if (clean.Length == 0)
+        if (clean.Trim('.', ' ').Length == 0)   // "." and ".." are folders, not files
             clean = "file";
         Directory.CreateDirectory(Folder(expenseId));
         var path = Path.Combine(Folder(expenseId), clean);

@@ -1,6 +1,7 @@
 using Factos.Components;
 using Factos.Data;
 using Factos.Data.Entities;
+using MailKit;
 using MailKit.Net.Smtp;
 using MailKit.Security;
 using Microsoft.AspNetCore.DataProtection;
@@ -102,7 +103,7 @@ public class Mailer(AppDbFactory dbs, IDataProtectionProvider protection, IConfi
         await client.ConnectAsync(settings.Host, settings.Port, security, cancel);
         if (!string.IsNullOrEmpty(settings.Username))
             await client.AuthenticateAsync(settings.Username, settings.Password ?? "", cancel);
-        await client.SendAsync(message, cancel);
+        await client.SendAsync(new SendRequest(message), cancel);   // throws when a recipient is refused
         await client.DisconnectAsync(true, cancel);
     }
 
@@ -171,6 +172,14 @@ public class DocumentMailer(AppDbFactory dbs, Mailer mailer, Logos logos)
         // Without a public address the customer gets the PDF instead of a link.
         var attach = AttachesPdf(d) || string.IsNullOrEmpty(baseUrl);
 
+        // Before anything is logged: a malformed address must not leave a trace of a mail never sent.
+        var message = new MimeMessage { Subject = subject };
+        foreach (var list in new[] { (form.To, message.To), (form.Cc, message.Cc), (form.Bcc, message.Bcc) })
+            foreach (var address in (list.Item1 ?? "").Split([',', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                list.Item2.Add(MailboxAddress.TryParse(address, out var mailbox) && mailbox.Address.Contains('@')
+                    ? mailbox
+                    : throw new SalesException(Loc.F("Adresse e-mail invalide : {0}", address)));
+
         await using var db = dbs.Create();
         var now = Data.Timestamp.Now();
         var log = new EmailLog
@@ -181,11 +190,6 @@ public class DocumentMailer(AppDbFactory dbs, Mailer mailer, Logos logos)
         };
         db.EmailLogs.Add(log);
         await db.SaveChangesAsync();
-
-        var message = new MimeMessage { Subject = subject };
-        foreach (var list in new[] { (form.To, message.To), (form.Cc, message.Cc), (form.Bcc, message.Bcc) })
-            foreach (var address in (list.Item1 ?? "").Split([',', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-                list.Item2.Add(MailboxAddress.Parse(address));
 
         var link = attach ? null : $"{baseUrl!.TrimEnd('/')}/customer/{d.Kind}s/view/{log.Token}";
         var builder = new BodyBuilder();

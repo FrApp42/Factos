@@ -200,7 +200,7 @@ public static class InvoiceShelfImport
 
     /// Identity's columns have no upstream counterpart. The bcrypt hash stays in
     /// password_hash: LaravelPasswordHasher accepts it and rehashes at the first sign-in.
-    private static void CompleteIdentity(ApplicationUser user)
+    internal static void CompleteIdentity(ApplicationUser user)
     {
         user.UserName ??= user.Email ?? $"user{user.Id}";
         user.NormalizedUserName = user.UserName.ToUpperInvariant();
@@ -212,7 +212,7 @@ public static class InvoiceShelfImport
 
     /// Principals before dependents, following the model's foreign keys (self-references
     /// are handled by reading rows in key order).
-    private static List<IEntityType> InDependencyOrder(List<IEntityType> types)
+    internal static List<IEntityType> InDependencyOrder(List<IEntityType> types)
     {
         var ordered = new List<IEntityType>();
         var pending = types.ToHashSet();
